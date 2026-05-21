@@ -132,6 +132,18 @@ If DAW-level waveform precision is needed (clear view of every transient), switc
 
 ---
 
+## 6. Frontend Zoom State
+
+### Why not Recharts `<Brush>`?
+- **Conflict with React State:** Recharts `Brush` triggers `onChange` continuously during dragging. Updating a parent React state (`zoomDomain`) on every pixel movement causes the charts to re-render. This re-render loop notoriously breaks the internal state of the Brush component (a known issue in Recharts 3.x), causing the drag handles to instantly snap back to their original position or jump erratically.
+- **Solution:** We completely removed the `Brush` component and built a simple, independent `ZoomControl` component using two standard HTML `<input type="range">` elements. This fully separates the input control from the complex SVG rendering pipeline of the charts.
+
+### Why `filterByDomain`?
+- Setting the `domain` prop on a Recharts `XAxis` alone (e.g. `domain={[start, end]}`) only rescales the axis ticks. It **does not** prevent Recharts from drawing data points that fall outside the domain. If we don't slice the data array, the line still visually bleeds outside or fails to stretch to the edges correctly.
+- **Solution:** We introduced a pure function `filterByDomain` that slices the `chartData` array *before* handing it to Recharts, forcing it to render only the exact window we requested.
+
+---
+
 ## Decision Summary
 
 | Attribute | Current Method | Accuracy | Complexity | Future Upgrade |

@@ -3,6 +3,7 @@ import { AudioUploader } from "./components/AudioUploader";
 import { WaveformChart } from "./components/WaveformChart";
 import { PitchChart } from "./components/PitchChart";
 import { LoudnessChart } from "./components/LoudnessChart";
+import { ZoomControl } from "./components/ZoomControl";
 import { analyzeAudio } from "./services/api";
 import type { AnalysisResult } from "./types/analysis";
 
@@ -14,21 +15,51 @@ export default function App() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
+  // Shared zoom state — null means full duration (no zoom)
+  const [zoomDomain, setZoomDomain] = useState<[number, number] | null>(null);
+
   const audioRef = useRef<HTMLAudioElement>(null);
   const prevUrlRef = useRef<string | null>(null);
+  const rafRef = useRef<number | null>(null);
 
-  // Revoke old object URL when a new file is loaded
+  // Revoke old object URL and cancel rAF when component unmounts
   useEffect(() => {
     return () => {
       if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
     };
   }, []);
 
-  async function handleFileSelected(file: File) {
-    // Clean up previous object URL
-    if (prevUrlRef.current) {
-      URL.revokeObjectURL(prevUrlRef.current);
+  // requestAnimationFrame loop for 60fps playhead updates
+  const updateTime = () => {
+    if (audioRef.current) {
+      setCurrentTime(audioRef.current.currentTime);
     }
+    rafRef.current = requestAnimationFrame(updateTime);
+  };
+
+  function handlePlay() {
+    if (!rafRef.current) {
+      rafRef.current = requestAnimationFrame(updateTime);
+    }
+  }
+
+  function handlePause() {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    // Final sync when paused
+    if (audioRef.current) setCurrentTime(audioRef.current.currentTime);
+  }
+
+  function handleSeek() {
+    // Sync time immediately when user drags the native audio slider
+    if (audioRef.current) setCurrentTime(audioRef.current.currentTime);
+  }
+
+  async function handleFileSelected(file: File) {
+    if (prevUrlRef.current) URL.revokeObjectURL(prevUrlRef.current);
     const url = URL.createObjectURL(file);
     prevUrlRef.current = url;
 
@@ -36,6 +67,7 @@ export default function App() {
     setError(null);
     setResult(null);
     setCurrentTime(0);
+    setZoomDomain(null); // reset zoom on new file
     setFileName(file.name);
     setAudioUrl(url);
 
@@ -43,18 +75,21 @@ export default function App() {
       const data = await analyzeAudio(file);
       setResult(data);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to analyze audio.";
+      const msg = err instanceof Error ? err.message : "Failed to analyze audio.";
       setError(msg);
     } finally {
       setIsLoading(false);
     }
   }
 
-  function handleTimeUpdate() {
-    if (audioRef.current) {
-      setCurrentTime(audioRef.current.currentTime);
-    }
+  // Called by ZoomControl sliders
+  function handleZoomChange(domain: [number, number]) {
+    setZoomDomain(domain);
+  }
+
+  // Reset zoom back to full duration
+  function handleResetZoom() {
+    setZoomDomain(null);
   }
 
   return (
@@ -73,7 +108,7 @@ export default function App() {
           Voice Analyzer
         </h1>
         <p style={{ color: "#555", marginBottom: 32, fontSize: 14 }}>
-          Stage 1 — Waveform · Pitch · Loudness
+          Stage 2 — Synchronized Zoom · Waveform · Pitch · Loudness
         </p>
 
         <AudioUploader onFileSelected={handleFileSelected} isLoading={isLoading} />
@@ -85,41 +120,37 @@ export default function App() {
         )}
 
         {error && (
-          <div
-            style={{
-              marginTop: 24,
-              padding: "16px 20px",
-              background: "#2a0f0f",
-              border: "1px solid #5a1a1a",
-              borderRadius: 8,
-              color: "#f55",
-              fontSize: 14,
-            }}
-          >
+          <div style={{
+            marginTop: 24,
+            padding: "16px 20px",
+            background: "#2a0f0f",
+            border: "1px solid #5a1a1a",
+            borderRadius: 8,
+            color: "#f55",
+            fontSize: 14,
+          }}>
             {error}
           </div>
         )}
 
-        {/* Audio player — shown as soon as file is selected */}
+        {/* Audio player */}
         {audioUrl && (
-          <div
-            style={{
-              marginTop: 28,
-              padding: "16px 20px",
-              background: "#161616",
-              border: "1px solid #222",
-              borderRadius: 10,
-            }}
-          >
-            <p style={{ color: "#666", fontSize: 12, marginBottom: 10 }}>
-              {fileName}
-            </p>
+          <div style={{
+            marginTop: 28,
+            padding: "16px 20px",
+            background: "#161616",
+            border: "1px solid #222",
+            borderRadius: 10,
+          }}>
+            <p style={{ color: "#666", fontSize: 12, marginBottom: 10 }}>{fileName}</p>
             <audio
               ref={audioRef}
               src={audioUrl}
               controls
-              onTimeUpdate={handleTimeUpdate}
-              onSeeked={handleTimeUpdate}
+              onPlay={handlePlay}
+              onPause={handlePause}
+              onSeeked={handleSeek}
+              onTimeUpdate={handleSeek} // fallback for seeking while paused
               style={{ width: "100%", accentColor: "#4f8ef7" }}
             />
           </div>
@@ -128,37 +159,51 @@ export default function App() {
         {result && (
           <div style={{ marginTop: 32 }}>
             {/* Metadata row */}
-            <div
-              style={{
-                display: "flex",
-                gap: 24,
-                marginBottom: 32,
-                padding: "14px 20px",
-                background: "#161616",
-                borderRadius: 8,
-                border: "1px solid #222",
-                flexWrap: "wrap",
-              }}
-            >
+            <div style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 24,
+              marginBottom: 20,
+              padding: "14px 20px",
+              background: "#161616",
+              borderRadius: 8,
+              border: "1px solid #222",
+              flexWrap: "wrap",
+            }}>
               <span style={{ color: "#888", fontSize: 13 }}>
-                Duration:{" "}
-                <strong style={{ color: "#ccc" }}>
-                  {result.duration_seconds.toFixed(2)}s
-                </strong>
+                Duration: <strong style={{ color: "#ccc" }}>{result.duration_seconds.toFixed(2)}s</strong>
               </span>
               <span style={{ color: "#888", fontSize: 13 }}>
-                Sample Rate:{" "}
-                <strong style={{ color: "#ccc" }}>{result.sample_rate} Hz</strong>
+                Sample Rate: <strong style={{ color: "#ccc" }}>{result.sample_rate} Hz</strong>
               </span>
               <span style={{ color: "#888", fontSize: 13 }}>
-                Playhead:{" "}
-                <strong style={{ color: "#4f8ef7" }}>{currentTime.toFixed(2)}s</strong>
+                Playhead: <strong style={{ color: "#4f8ef7" }}>{currentTime.toFixed(2)}s</strong>
               </span>
             </div>
 
-            <WaveformChart data={result.waveform} currentTime={currentTime} />
-            <PitchChart data={result.pitch} currentTime={currentTime} />
-            <LoudnessChart data={result.loudness} currentTime={currentTime} />
+            {/* Zoom control — dual sliders, fully controlled by React state */}
+            <ZoomControl
+              duration={result.duration_seconds}
+              zoomDomain={zoomDomain}
+              onZoomChange={handleZoomChange}
+              onReset={handleResetZoom}
+            />
+
+            <WaveformChart
+              data={result.waveform}
+              currentTime={currentTime}
+              zoomDomain={zoomDomain}
+            />
+            <PitchChart
+              data={result.pitch}
+              currentTime={currentTime}
+              zoomDomain={zoomDomain}
+            />
+            <LoudnessChart
+              data={result.loudness}
+              currentTime={currentTime}
+              zoomDomain={zoomDomain}
+            />
           </div>
         )}
       </div>

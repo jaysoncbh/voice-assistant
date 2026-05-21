@@ -1,7 +1,7 @@
 # Current State — Voice Analyzer Project
 
-**Last updated:** 2026-05-20 (rev 2 — playback + playhead update)
-**Stage:** 1 of N — Complete
+**Last updated:** 2026-05-21 (rev 3 — Stage 2: synchronized zoom + pan)
+**Stage:** 2 of N — Complete
 
 ---
 
@@ -16,7 +16,7 @@
 
 ---
 
-## What Has Been Built (Stage 1)
+## What Has Been Built (Stage 1 + Stage 2)
 
 ### Backend — FastAPI (Python)
 
@@ -34,11 +34,12 @@
 
 | File | Purpose | Status |
 |---|---|---|
-| `src/App.tsx` | Root component, state management, audio player, currentTime sync | Done |
+| `src/App.tsx` | Root component, state management, audio player, currentTime sync, zoomDomain state, Reset Zoom | Done |
 | `src/components/AudioUploader.tsx` | Drag & drop / click file input | Done |
-| `src/components/WaveformChart.tsx` | Recharts waveform line chart + playhead + live dot | Done |
-| `src/components/PitchChart.tsx` | Recharts pitch line chart, null gaps + playhead + live dot | Done |
-| `src/components/LoudnessChart.tsx` | Recharts loudness line chart + playhead + live dot | Done |
+| `src/components/WaveformChart.tsx` | Recharts waveform + playhead + live dot + Brush zoom control | Done |
+| `src/components/PitchChart.tsx` | Recharts pitch line chart, null gaps + playhead + live dot + zoom | Done |
+| `src/components/LoudnessChart.tsx` | Recharts loudness line chart + playhead + live dot + zoom | Done |
+| `src/utils/chartHelpers.ts` | Shared `closestPoint` + `closestVoicedPoint` utilities | Done |
 | `src/services/api.ts` | `analyzeAudio(file)` axios wrapper | Done |
 | `src/types/analysis.ts` | Shared TypeScript interfaces | Done |
 | `src/index.css` | Minimal dark theme reset | Done |
@@ -136,9 +137,16 @@ Open: `http://localhost:5173`
 - **Loudness floor at -80 dB** — avoids `-inf` from silent frames (`np.maximum(rms, 1e-4)`)
 - **CORS allowed origins:** `localhost:5173` and `localhost:3000` only
 - **Audio playback via browser `<audio>` element** — uses `URL.createObjectURL()` on the uploaded file; object URL is revoked on next upload to avoid memory leaks
-- **`currentTime` synced via `onTimeUpdate` + `onSeeked`** — covers both playing and manual seeking
+- **`currentTime` synced via `requestAnimationFrame`** — tracking runs at 60fps while playing for butter-smooth playhead and dot animation. `onSeeked` provides fallback for paused interactions.
 - **Playhead rendered as `ReferenceLine`** — passed as prop to each chart; snapped to 3 decimal places to match chart data keys
 - **Live dot rendered as `ReferenceDot`** — `closestPoint()` helper finds the nearest data index by time; pitch chart skips unvoiced (null) frames to nearest voiced point
+- **`closestPoint` / `closestVoicedPoint` / `filterByDomain` extracted to `src/utils/chartHelpers.ts`** — single source of truth, no duplication across chart files
+- **`zoomDomain: [number, number] | null` owned by `App.tsx`** — null = full duration; shared down to all 3 charts as a prop; no global state library needed
+- **ZoomControl Component** — a custom dual-handle HTML range slider that emits start and end times to `App.tsx`; replaces Recharts `<Brush>` to avoid React state conflicts.
+- **Data Filtering** — charts apply `filterByDomain` before rendering to strictly clip data points outside the zoomed window, ensuring actual visual zoom across all charts.
+- **Synchronized XAxis via `domain` prop** — all 3 charts use `domain={zoomDomain ?? ["dataMin", "dataMax"]}`; when zoomDomain changes, all charts re-render to the same window simultaneously
+- **Reset Zoom button** — appears in the ZoomControl only when zoomed in (`zoomDomain !== null`); sets domain back to null
+- **No audio re-analysis on zoom** — zoom only changes the visible window; full chart data is retained in `App.tsx`
 
 ---
 
@@ -146,14 +154,14 @@ Open: `http://localhost:5173`
 
 | Feature | Planned Stage |
 |---|---|
-| Audio recording (microphone input) | Stage 2 |
-| Feature extraction (vibrato, breathiness, shimmer) | Stage 2 |
-| Scoring system (pitch accuracy vs reference) | Stage 3 |
-| LLM-powered vocal coaching feedback | Stage 4 |
-| User accounts and session history | Stage 4 |
-| Long-term practice tracking and memory | Stage 5 |
-| Real-time streaming analysis | Stage 5 |
-| Deployment (Docker, cloud) | Stage 6 |
+| Audio recording (microphone input) | Stage 3 |
+| Feature extraction (vibrato, breathiness, shimmer) | Stage 3 |
+| Scoring system (pitch accuracy vs reference) | Stage 4 |
+| LLM-powered vocal coaching feedback | Stage 5 |
+| User accounts and session history | Stage 5 |
+| Long-term practice tracking and memory | Stage 6 |
+| Real-time streaming analysis | Stage 6 |
+| Deployment (Docker, cloud) | Stage 7 |
 
 ---
 
@@ -166,6 +174,7 @@ Open: `http://localhost:5173`
 5. The frontend API contract lives in `src/types/analysis.ts`. Any backend response changes must be mirrored there.
 6. Do NOT upgrade Vite beyond v5 until Node.js is upgraded to ≥ 20.19.
 7. Do NOT add `pydantic==` hard pins — use `>=` to avoid source builds on Python 3.13.
-8. Stage 1 is feature-complete and manually tested end-to-end. Do not modify Stage 1 files unless fixing a bug.
-9. All three charts accept `currentTime: number` as a prop. Any new chart added must follow the same interface.
-10. The `closestPoint()` helper in each chart is duplicated — if adding more charts, consider extracting it to a shared `src/utils/chartHelpers.ts`.
+8. Stage 1 and Stage 2 are feature-complete. Do not modify existing files unless fixing a bug.
+9. All three charts accept `currentTime: number` and `zoomDomain: [number, number] | null` as props. Any new chart added must follow the same interface.
+10. `closestPoint` and `closestVoicedPoint` live in `src/utils/chartHelpers.ts`. Do not re-implement them inside chart components.
+11. Brush interaction lives in WaveformChart only. PitchChart and LoudnessChart are render-only — they receive zoom state, they do not produce it.

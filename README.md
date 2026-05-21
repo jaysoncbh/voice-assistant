@@ -43,7 +43,17 @@ Memory / Practice Intelligence Layer
 | Live dot marker on each chart at current playback position | Done |
 | Real-time playhead timestamp display | Done |
 
-**Not included in Stage 1:** authentication, database, LLM features, scoring, real-time streaming, deployment.
+## Stage 2 — What Is Built
+
+| Feature | Status |
+|---|---|
+| Shared `chartHelpers.ts` utility (closestPoint, closestVoicedPoint, filterByDomain) | Done |
+| Synchronized zoom across all 3 charts | Done |
+| Dedicated HTML dual-slider ZoomControl component | Done |
+| Reset Zoom button | Done |
+| Live zoom range display in metadata bar | Done |
+
+**Not included in Stage 2:** authentication, database, LLM features, scoring, recording, real-time streaming, deployment.
 
 ---
 
@@ -68,10 +78,13 @@ voice-assistant/
         │   ├── AudioUploader.tsx
         │   ├── WaveformChart.tsx
         │   ├── PitchChart.tsx
-        │   └── LoudnessChart.tsx
-        ├── services/api.ts            # API call wrapper
-        ├── types/analysis.ts          # Shared TypeScript types
-        ├── App.tsx
+        │   ├── LoudnessChart.tsx
+        │   └── ZoomControl.tsx        # dual-slider UI control
+        ├── utils/
+        │   └── chartHelpers.ts        # shared closestPoint & filterByDomain utilities
+        ├── services/api.ts
+        ├── types/analysis.ts
+        ├── App.tsx                    # owns zoomDomain shared state
         └── main.tsx
 ```
 

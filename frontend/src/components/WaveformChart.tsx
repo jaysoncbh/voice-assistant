@@ -10,33 +10,21 @@ import {
   ReferenceDot,
 } from "recharts";
 import type { WaveformData } from "../types/analysis";
+import { closestPoint, filterByDomain } from "../utils/chartHelpers";
 
 interface Props {
   data: WaveformData;
   currentTime: number;
+  zoomDomain: [number, number] | null;
 }
 
-// Find the closest data point to the given time
-function closestPoint(
-  times: number[],
-  values: number[],
-  time: number
-): { time: number; value: number } | null {
-  if (times.length === 0) return null;
-  let idx = 0;
-  let minDiff = Math.abs(times[0] - time);
-  for (let i = 1; i < times.length; i++) {
-    const diff = Math.abs(times[i] - time);
-    if (diff < minDiff) { minDiff = diff; idx = i; }
-  }
-  return { time: parseFloat(times[idx].toFixed(3)), value: values[idx] };
-}
-
-export function WaveformChart({ data, currentTime }: Props) {
-  const chartData = data.times.map((t, i) => ({
+export function WaveformChart({ data, currentTime, zoomDomain }: Props) {
+  const fullData = data.times.map((t, i) => ({
     time: parseFloat(t.toFixed(3)),
     amplitude: parseFloat(data.amplitudes[i].toFixed(4)),
   }));
+  
+  const chartData = filterByDomain(fullData, zoomDomain);
 
   const marker = closestPoint(data.times, data.amplitudes, currentTime);
 
@@ -46,12 +34,14 @@ export function WaveformChart({ data, currentTime }: Props) {
         Waveform
       </h3>
       <ResponsiveContainer width="100%" height={180}>
-        <LineChart data={chartData} margin={{ top: 4, right: 16, bottom: 4, left: 0 }}>
+        <LineChart data={chartData} margin={{ top: 4, right: 16, bottom: 20, left: 0 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#222" />
           <XAxis
             dataKey="time"
-            label={{ value: "Time (s)", position: "insideBottomRight", offset: -10, fill: "#666" }}
+            type="number"
+            domain={zoomDomain ?? ["dataMin", "dataMax"]}
             tick={{ fill: "#666", fontSize: 11 }}
+            label={{ value: "Time (s)", position: "insideBottom", offset: -10, fill: "#555", fontSize: 11 }}
           />
           <YAxis tick={{ fill: "#666", fontSize: 11 }} domain={[-1, 1]} />
           <Tooltip
@@ -59,7 +49,6 @@ export function WaveformChart({ data, currentTime }: Props) {
             labelStyle={{ color: "#aaa" }}
             itemStyle={{ color: "#4f8ef7" }}
           />
-          {/* Playhead vertical line */}
           <ReferenceLine
             x={parseFloat(currentTime.toFixed(3))}
             stroke="#ffffff"
@@ -75,7 +64,6 @@ export function WaveformChart({ data, currentTime }: Props) {
             strokeWidth={1}
             isAnimationActive={false}
           />
-          {/* Live dot at current position */}
           {marker && (
             <ReferenceDot
               x={marker.time}
