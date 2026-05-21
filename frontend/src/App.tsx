@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { AudioUploader } from "./components/AudioUploader";
+import { MicrophoneRecorder } from "./components/MicrophoneRecorder";
 import { WaveformChart } from "./components/WaveformChart";
 import { PitchChart } from "./components/PitchChart";
 import { LoudnessChart } from "./components/LoudnessChart";
@@ -14,6 +15,7 @@ export default function App() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
+  const [inputMode, setInputMode] = useState<"upload" | "record">("upload");
 
   // Shared zoom state — null means full duration (no zoom)
   const [zoomDomain, setZoomDomain] = useState<[number, number] | null>(null);
@@ -108,10 +110,47 @@ export default function App() {
           Voice Analyzer
         </h1>
         <p style={{ color: "#555", marginBottom: 32, fontSize: 14 }}>
-          Stage 2 — Synchronized Zoom · Waveform · Pitch · Loudness
+          Stage 3 — Live Microphone Recording · Waveform · Pitch · Loudness
         </p>
 
-        <AudioUploader onFileSelected={handleFileSelected} isLoading={isLoading} />
+        <div style={{ display: "flex", gap: 10, marginBottom: 20 }}>
+          <button
+            onClick={() => setInputMode("upload")}
+            style={{
+              flex: 1,
+              padding: "10px",
+              background: inputMode === "upload" ? "#4f8ef7" : "#222",
+              color: "#fff",
+              border: "1px solid #333",
+              borderRadius: 6,
+              cursor: "pointer",
+              transition: "all 0.2s"
+            }}
+          >
+            Upload File
+          </button>
+          <button
+            onClick={() => setInputMode("record")}
+            style={{
+              flex: 1,
+              padding: "10px",
+              background: inputMode === "record" ? "#4f8ef7" : "#222",
+              color: "#fff",
+              border: "1px solid #333",
+              borderRadius: 6,
+              cursor: "pointer",
+              transition: "all 0.2s"
+            }}
+          >
+            Record Audio
+          </button>
+        </div>
+
+        {inputMode === "upload" ? (
+          <AudioUploader onFileSelected={handleFileSelected} isLoading={isLoading} />
+        ) : (
+          <MicrophoneRecorder onRecordComplete={handleFileSelected} isLoading={isLoading} />
+        )}
 
         {isLoading && (
           <p style={{ color: "#888", marginTop: 24, textAlign: "center" }}>

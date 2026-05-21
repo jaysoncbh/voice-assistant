@@ -53,7 +53,15 @@ Memory / Practice Intelligence Layer
 | Reset Zoom button | Done |
 | Live zoom range display in metadata bar | Done |
 
-**Not included in Stage 2:** authentication, database, LLM features, scoring, recording, real-time streaming, deployment.
+## Stage 3 — What Is Built
+
+| Feature | Status |
+|---|---|
+| Live microphone recording via Web Audio / AudioWorklet API | Done |
+| App.tsx tab interface to toggle Upload vs Record | Done |
+| Blob-to-File adapter matching existing backend REST contract | Done |
+
+**Not included yet:** authentication, database, LLM features, scoring, real-time streaming, deployment.
 
 ---
 
@@ -76,6 +84,7 @@ voice-assistant/
     └── src/
         ├── components/
         │   ├── AudioUploader.tsx
+        │   ├── MicrophoneRecorder.tsx # AudioWorklet PCM -> WAV encoder
         │   ├── WaveformChart.tsx
         │   ├── PitchChart.tsx
         │   ├── LoudnessChart.tsx

@@ -1,7 +1,7 @@
 # Current State — Voice Analyzer Project
 
-**Last updated:** 2026-05-21 (rev 3 — Stage 2: synchronized zoom + pan)
-**Stage:** 2 of N — Complete
+**Last updated:** 2026-05-22 (rev 4 — Stage 3: live microphone recording)
+**Stage:** 3 of N — Complete
 
 ---
 
@@ -16,7 +16,7 @@
 
 ---
 
-## What Has Been Built (Stage 1 + Stage 2)
+## What Has Been Built (Stage 1, 2 & 3)
 
 ### Backend — FastAPI (Python)
 
@@ -39,6 +39,7 @@
 | `src/components/WaveformChart.tsx` | Recharts waveform + playhead + live dot + Brush zoom control | Done |
 | `src/components/PitchChart.tsx` | Recharts pitch line chart, null gaps + playhead + live dot + zoom | Done |
 | `src/components/LoudnessChart.tsx` | Recharts loudness line chart + playhead + live dot + zoom | Done |
+| `src/components/MicrophoneRecorder.tsx` | Native AudioWorklet UI, captures pure PCM to WAV | Done |
 | `src/utils/chartHelpers.ts` | Shared `closestPoint` + `closestVoicedPoint` utilities | Done |
 | `src/services/api.ts` | `analyzeAudio(file)` axios wrapper | Done |
 | `src/types/analysis.ts` | Shared TypeScript interfaces | Done |
@@ -86,6 +87,8 @@
 | Vite 6 / rolldown crash on Node 20.17 | Downgraded to `vite@5` + `@vitejs/plugin-react@4` |
 | Full black screen on app load | `index.css` was Vite's default template CSS, overriding all styles. Replaced with a clean dark theme reset. `import "./index.css"` added to `main.tsx` |
 | TypeScript errors crashing React render silently | Fixed `import type` for all type-only imports; removed unused `React` imports; fixed `formatter` type signatures in Recharts Tooltip |
+| Silent Empty Audio Bug | Switched from `MediaRecorder` to a state-of-the-art `AudioWorklet` architecture. Avoids Safari's sample-rate bug (by creating Context *after* stream) and Chrome's deprecated `ScriptProcessorNode` optimization bugs. Captures pure Float32Array PCM directly on the audio thread and accurately builds a WAV file. |
+| Chrome macOS Microphone Permissions | Chrome on macOS may output pure silence (zeroes) even if UI permissions are granted, if the OS-level permission for Chrome is disabled or if a virtual audio device is selected. Added a visual volume meter and a pure-silence check to explicitly warn the user if this happens, instead of sending empty files to the backend. |
 ---
 
 ## API Contract (Current)
@@ -154,8 +157,7 @@ Open: `http://localhost:5173`
 
 | Feature | Planned Stage |
 |---|---|
-| Audio recording (microphone input) | Stage 3 |
-| Feature extraction (vibrato, breathiness, shimmer) | Stage 3 |
+| Feature extraction (vibrato, breathiness, shimmer) | Stage 4 |
 | Scoring system (pitch accuracy vs reference) | Stage 4 |
 | LLM-powered vocal coaching feedback | Stage 5 |
 | User accounts and session history | Stage 5 |
@@ -178,3 +180,4 @@ Open: `http://localhost:5173`
 9. All three charts accept `currentTime: number` and `zoomDomain: [number, number] | null` as props. Any new chart added must follow the same interface.
 10. `closestPoint` and `closestVoicedPoint` live in `src/utils/chartHelpers.ts`. Do not re-implement them inside chart components.
 11. Brush interaction lives in WaveformChart only. PitchChart and LoudnessChart are render-only — they receive zoom state, they do not produce it.
+12. **AudioWorklet over MediaRecorder:** The frontend uses a custom `AudioWorklet` for microphone recording instead of `MediaRecorder`. This guarantees standard PCM WAV output without encountering WebM/MP4 codec issues or Safari/Chrome backend processing crashes (`422` errors). Do not attempt to revert to `MediaRecorder` unless you are adding a third-party codec library.
